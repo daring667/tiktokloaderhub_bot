@@ -53,8 +53,22 @@ unit and the sudo rule on every run and fails naming whichever is missing.
 
 ## If something does not work
 
-- **The service does not start (SELinux).** Check `sudo ausearch -m avc -ts recent`
-  and `sudo journalctl -u 'actions.runner.*' -n 50 --no-pager`.
+- **The service dies at once with `status=203/EXEC` (SELinux).** The journal says
+  "SELinux is preventing /usr/lib/systemd/systemd from execute access on
+  runsvc.sh": a script in a home directory is labelled `user_home_t`, which
+  systemd may not execute. `install_runner.sh` now handles it; to fix an
+  existing install by hand:
+
+  ```bash
+  sudo semanage fcontext -a -t bin_t '/home/bots/actions-runner(/.*)?'
+  sudo restorecon -R /home/bots/actions-runner
+  sudo systemctl restart actions.runner.daring667-tiktokloaderhub_bot.homeserver.service
+  ```
+
+  Do not take setroubleshoot's `audit2allow` suggestion: it would let systemd
+  execute any file in any home directory, where this labels one directory.
+  Read the denial with `journalctl -t setroubleshoot --since -10min -o cat`;
+  `darling` can read the journal, root is only needed for the audit log.
 - **`deploy` stays queued.** No online runner carries all of `self-hosted`,
   `Linux` and `homeserver`. List them:
 

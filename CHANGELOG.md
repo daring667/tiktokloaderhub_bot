@@ -3,6 +3,20 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [1.12.6] — 2026-12-02
+
+### Fixed
+- **`install_runner.sh` reported success while the runner service was dead.**
+  On the real server (SELinux enforcing) the first run registered the runner and
+  then the service failed instantly with `status=203/EXEC`, because systemd may
+  not execute a script that lives in a home directory. Yet `svc.sh start` exits
+  0 regardless and the script printed "Done". It now marks only the runner's own
+  directory as executable (`semanage fcontext` + `restorecon`, which survives a
+  relabel) and then asks systemd whether the service is actually running,
+  failing with the commands to investigate if it is not. setroubleshoot's own
+  suggestion, an `audit2allow` module, was deliberately not used: it would let
+  systemd execute any file in any home directory.
+
 ## [1.12.5] — 2026-12-02
 
 ### Added

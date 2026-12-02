@@ -92,12 +92,34 @@ else
     _ "$RUNNER_DIR" "$REPO_URL" "$TOKEN" "$LABEL"
 fi
 
+# With SELinux enforcing, systemd refuses to execute a script that lives in a
+# home directory (labelled user_home_t): the service dies instantly with
+# status=203/EXEC and "SELinux is preventing /usr/lib/systemd/systemd from
+# execute access on runsvc.sh". The fix that setroubleshoot suggests -- an
+# audit2allow module -- would let systemd execute *any* file in *any* home
+# directory. Labelling only the runner's own directory as executable does the
+# job without that, and `semanage` makes it survive a relabel.
+if command -v getenforce >/dev/null 2>&1 && [ "$(getenforce)" = "Enforcing" ]; then
+  step "SELinux is enforcing: marking $RUNNER_DIR as executable for services"
+  command -v semanage >/dev/null 2>&1 || fail "semanage is missing (dnf install policycoreutils-python-utils)"
+  semanage fcontext -a -t bin_t "$RUNNER_DIR(/.*)?" 2>/dev/null \
+    || semanage fcontext -m -t bin_t "$RUNNER_DIR(/.*)?"
+  restorecon -R "$RUNNER_DIR"
+fi
+
 step "4/4 Starting the runner as a service"
 cd "$RUNNER_DIR"
 ./svc.sh install "$RUN_USER" || echo "(service already installed?)"
 ./svc.sh start
 sleep 3
-./svc.sh status | head -6 || true
+UNIT=$(cat "$RUNNER_DIR/.service" 2>/dev/null || true)
+[ -n "$UNIT" ] || fail "no .service file in $RUNNER_DIR, so the unit name is unknown"
+# `svc.sh start` exits 0 even when the service dies a moment later, so ask
+# systemd rather than trusting it.
+if ! systemctl is-active --quiet "$UNIT"; then
+  systemctl status "$UNIT" --no-pager -l | head -12 || true
+  fail "the runner service is not running. Look at: journalctl -u $UNIT -n 30 --no-pager  and  journalctl -t setroubleshoot --since -10min -o cat"
+fi
+systemctl status "$UNIT" --no-pager | head -4
 
 printf '\nDone. The runner should show as Idle under Settings > Actions > Runners.\n'
-printf 'If the service did not start on an SELinux system, check: sudo ausearch -m avc -ts recent\n'
