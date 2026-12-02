@@ -17,6 +17,14 @@ history do not show on their own.
   passwordless sudo. The old `droid` box is retired and its runner `debian` is
   stale; `/home/droid/...` paths in older notes and CHANGELOG entries are
   historical. There is no HTTP service any more.
+- **The production machine is a laptop with a desktop session, and it can fall
+  asleep.** `HandleLidSwitch=ignore` only covers the lid: on 2026-12-02 a short
+  press of the power button made `systemd-logind` log "The system will suspend
+  now!" and the machine slept. `deploy/harden_server.sh` masks the sleep targets
+  (every trigger ends there: power button, idle timeout, desktop menu), makes
+  the journal persistent and gives the runner service a restart policy. Run it
+  on any new machine that will host the bot. The journal was previously
+  memory-only, so after a reboot there was no record of why.
 - **Audio language.** `PREFERRED_AUDIO_LANG` (default `ru`) drives YouTube audio
   track choice in `services/youtube/youtube_downloader.py` via
   `pick_audio_format()`. Do not reintroduce a size-only `max()` there — that was

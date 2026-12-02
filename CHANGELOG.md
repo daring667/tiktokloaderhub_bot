@@ -3,6 +3,28 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [1.12.7] — 2026-12-02
+
+### Added
+- **`deploy/harden_server.sh`**, which makes the host behave like a server. An
+  audit of the real machine found two gaps, and a third showed up while it was
+  being done:
+  - **It could suspend.** While the deploy was being set up, `systemd-logind`
+    logged "Power key pressed short" and then "The system will suspend now!",
+    and the machine slept for a moment, although the lid was already set to be
+    ignored. The lid is one of several triggers; the power button, an idle
+    timeout and the desktop's own menu all end at the same sleep targets, so
+    those are masked instead of each trigger being chased.
+  - **The journal was memory-only.** After a reboot or a hang there was nothing
+    left to explain it. It is now persistent, capped at 500 MB.
+  - **The runner had no restart policy.** The unit `svc.sh` generates has none,
+    so a runner that died would stop deploying without a sound. It now restarts.
+
+  What was already right and was left alone: the bot is enabled at boot, has
+  `Restart=on-failure` with a ten-second pause and memory limits, and
+  `tiktokbot-monitor.timer` health-checks it every five minutes and alerts in
+  Telegram.
+
 ## [1.12.6] — 2026-12-02
 
 ### Fixed
