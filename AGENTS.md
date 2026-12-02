@@ -11,9 +11,10 @@ Read the deployment details in [deploy/README.md](deploy/README.md) and [deploy/
 Read this before planning: it records decisions and facts that the code and git
 history do not show on their own.
 
-- **Version 1.10.0.** The downloader runs in production on this box
-  (`/home/droid/tiktokloaderhub_bot`), which is also the self-hosted Actions
-  runner. There is no HTTP service any more.
+- **Production moved to `homeserver` on 2026-12-02** (Tailscale name; user
+  `darling`). The old `droid` box is retired and its runner `debian` is stale;
+  `/home/droid/...` paths in older notes and CHANGELOG entries are historical.
+  There is no HTTP service any more.
 - **Audio language.** `PREFERRED_AUDIO_LANG` (default `ru`) drives YouTube audio
   track choice in `services/youtube/youtube_downloader.py` via
   `pick_audio_format()`. Do not reintroduce a size-only `max()` there — that was
@@ -87,11 +88,13 @@ the list, so a correct server-side menu can still look stale for a while.
 
 ### Deployment reality
 
-- **This box cannot push to GitHub.** There is no `gh`, no credential helper, no
-  `~/.git-credentials`, and no private SSH key for GitHub — `~/.ssh` holds only
-  `authorized_keys`. Commits land locally; pushing (and therefore the CI deploy)
-  has to happen from somewhere that has credentials, or after a deploy key is
-  installed here. Do not try to supply a token.
+- **Deploys are automatic on push to `master`** through a self-hosted runner on
+  the production server, registered with the custom label `homeserver` (setup in
+  `deploy/RUNNER_SETUP.md`). The workflow resolves the checkout as
+  `$HOME/tiktokloaderhub_bot`, overridable with the `DEPLOY_DIR` repository
+  variable, and does not match on CPU architecture. A runner that does not exist
+  leaves the deploy job queued with no error, which is how it looked when the
+  previous box went away.
 - Because the box *is* production, editing files here and restarting the unit
   makes a change live immediately, without CI. Leaving tracked edits
   uncommitted will fight the next CI deploy — commit them.
@@ -124,8 +127,8 @@ Never commit or print `.env`, `cookies.txt`, `COOKIES_B64`, Telegram tokens, API
 ## Systemd and Deployment
 
 - `tiktokbot.service` runs the bot; `tiktokbot-monitor.timer` checks it through the project healthcheck.
-- Production runs on a self-hosted ARM64 GitHub Actions runner with labels `self-hosted`, `Linux`, and `ARM64`.
-- `.github/workflows/deploy.yml` tests first, then deploys only pushes to `master`, updates `/home/droid/tiktokloaderhub_bot`, restarts `tiktokbot.service`, and runs `healthcheck.py`.
+- Production runs on a self-hosted GitHub Actions runner labelled `self-hosted`, `Linux` and `homeserver`. CPU architecture is deliberately not matched.
+- `.github/workflows/deploy.yml` tests first, then deploys only pushes to `master`: it checks the server is ready, updates the checkout (stashing unreported local edits first), restarts `tiktokbot.service`, and runs `healthcheck.py`. The runner user needs passwordless `sudo` for exactly the restart and journal commands, see `deploy/RUNNER_SETUP.md`. The repository is public: never let pull requests from forks reach the self-hosted runner.
 - Do not put secrets in unit files or workflow YAML. Preserve the workflow's protection against unreported local tracked edits.
 
 Useful checks:

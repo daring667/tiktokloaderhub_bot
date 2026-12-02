@@ -3,6 +3,26 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [1.12.4] — 2026-12-02
+
+### Changed
+- **Deploy no longer depends on the old server.** The workflow hard-coded
+  `/home/droid/tiktokloaderhub_bot` and a runner labelled `ARM64`, so after the
+  move to `homeserver` the `deploy` job simply waited in the queue for a runner
+  that no longer exists, with no error to point at. It now targets a runner
+  carrying the custom label `homeserver`, resolves the checkout as
+  `$HOME/tiktokloaderhub_bot` (overridable with the `DEPLOY_DIR` repository
+  variable) and no longer matches on CPU architecture.
+- **A deploy that cannot work now says why.** The first step checks the
+  checkout, the virtualenv, the systemd unit and the sudo rule, and fails naming
+  whichever is missing, instead of failing three steps later in `pip` or
+  `systemctl`. Restarts use `sudo -n`, which fails at once rather than waiting
+  on a password prompt nobody can answer.
+- Overlapping deploys queue instead of racing, and a hung one is cut off after
+  fifteen minutes so it cannot hold the runner.
+- Setup is written down in `deploy/RUNNER_SETUP.md`, including the narrow sudo
+  rule and a warning that the repository is public.
+
 ## [1.12.3] — 2026-12-02
 
 ### Fixed

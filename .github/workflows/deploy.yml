@@ -21,7 +21,7 @@ jobs:
       - name: Run tests
         env:
           # tests/test_bot_start.py only checks these are set, not their
-          # validity — dummy values are fine, no real secrets needed here.
+          # validity -- dummy values are fine, no real secrets needed here.
           BOT_TOKEN: dummy
           API_KEY: dummy
           API_HASH: dummy
@@ -29,17 +29,45 @@ jobs:
 
   deploy:
     needs: test
+    # Pushes to master only. The repository is public, so a pull request from
+    # a fork must never be able to schedule work on the production machine.
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    runs-on: [self-hosted, Linux, ARM64]
+    # The server's runner is registered with the custom label `homeserver`
+    # (deploy/RUNNER_SETUP.md). CPU architecture is deliberately not part of
+    # the match: the previous machine was ARM64 and this one need not be, and
+    # a label nothing carries does not fail -- the job just waits in the queue
+    # forever, which is exactly how the move away from the old box looked.
+    runs-on: [self-hosted, Linux, homeserver]
+    timeout-minutes: 15
+    # Two pushes in quick succession must not restart the service on top of
+    # each other: the second waits for the first.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      # Set the DEPLOY_DIR repository variable if the checkout is not in the
+      # runner user's home directory.
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
+      SERVICE: tiktokbot.service
     steps:
+      - name: Check the server is ready to be deployed to
+        run: |
+          DIR="${DEPLOY_DIR:-$HOME/tiktokloaderhub_bot}"
+          fail() { echo "::error::$1"; exit 1; }
+          [ -d "$DIR/.git" ] || fail "$DIR is not a git checkout. Clone the repository there, or set the DEPLOY_DIR repository variable to where it lives."
+          [ -x "$DIR/venv/bin/python" ] || fail "No virtualenv at $DIR/venv. Create it with 'python3 -m venv venv' and install requirements.txt."
+          systemctl cat "$SERVICE" >/dev/null 2>&1 || fail "The $SERVICE unit is not installed on this machine."
+          sudo -n -l systemctl restart "$SERVICE" >/dev/null 2>&1 || fail "This user may not run 'sudo systemctl restart $SERVICE' without a password. See deploy/RUNNER_SETUP.md."
+          echo "Deploying to $DIR as $(whoami) on $(uname -m)"
+
       - name: Pull latest code
         run: |
-          cd /home/droid/tiktokloaderhub_bot
+          cd "${DEPLOY_DIR:-$HOME/tiktokloaderhub_bot}"
           git fetch origin master
 
           # `git reset --hard` below would silently discard any local edits to
           # tracked files on the server. Park them in a stash first so nothing
-          # is ever lost without a trace — recover with `git stash list/pop`.
+          # is ever lost without a trace -- recover with `git stash list/pop`.
           if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
             STASH_LABEL="ci-autostash-$(date -u +%Y%m%d-%H%M%S)"
             echo "::warning::Local changes found on the server; stashing them as $STASH_LABEL"
@@ -51,23 +79,23 @@ jobs:
 
       - name: Install dependencies
         run: |
-          cd /home/droid/tiktokloaderhub_bot
+          cd "${DEPLOY_DIR:-$HOME/tiktokloaderhub_bot}"
           ./venv/bin/pip install -q -r requirements.txt
 
       - name: Restart bot service
-        run: sudo systemctl restart tiktokbot.service
+        run: sudo -n systemctl restart "$SERVICE"
 
       - name: Wait for startup
         run: sleep 5
 
       - name: Verify service is active
-        run: sudo systemctl is-active tiktokbot.service
+        run: systemctl is-active "$SERVICE"
 
       - name: Verify the bot can actually download a video
         run: |
-          cd /home/droid/tiktokloaderhub_bot
+          cd "${DEPLOY_DIR:-$HOME/tiktokloaderhub_bot}"
           ./venv/bin/python healthcheck.py
 
       - name: Show recent logs on failure
         if: failure()
-        run: sudo journalctl -u tiktokbot.service -n 50 --no-pager
+        run: sudo -n journalctl -u "$SERVICE" -n 50 --no-pager || journalctl -u "$SERVICE" -n 50 --no-pager
