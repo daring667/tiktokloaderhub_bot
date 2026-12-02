@@ -3,6 +3,28 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [1.12.8] — 2026-12-02
+
+### Added
+- **`harden_server.sh` now undoes airplane mode.** Reported: with the lid closed
+  the laptop "goes into airplane mode" and stops working. The cause was not
+  established and is not guessed at here. Everything else about lid handling
+  checked out (`HandleLidSwitch=ignore` in effect, GNOME idle sleep off, screen
+  blank off, no TLP or ACPI rules, radios not blocked, battery full), and the
+  current boot's journal holds no lid event at all. What the history does show
+  is that the previous boot ran 4 days 22 hours and ended in a "crash", with the
+  host offline for roughly eighteen of them, and that boot's journal lived in
+  memory and is gone.
+
+  So the script removes the consequence instead of the unknown trigger: a udev
+  rule runs `rfkill unblock all` whenever a radio reports a soft block. Soft
+  blocks only, since a hardware switch cannot be undone from software; and the
+  unblock itself produces a change event with soft=0 which the rule does not
+  match, so it cannot loop. The script proves the mechanism on Bluetooth rather
+  than Wi-Fi, because blocking Wi-Fi would cut the SSH session it is probably
+  running in. The persistent journal installed by the same script is what will
+  show the real trigger if it recurs.
+
 ## [1.12.7] — 2026-12-02
 
 ### Added

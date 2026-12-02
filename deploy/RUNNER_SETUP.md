@@ -61,7 +61,8 @@ It masks the sleep targets (the lid is only one of several ways a laptop falls
 asleep: the power button and an idle timeout end at the same place), keeps the
 journal across reboots, and gives the runner service `Restart=always`. The unit
 `svc.sh` generates has no restart policy, so without this a runner that dies
-stops deploying silently. Safe to run again.
+stops deploying silently. It also installs a udev rule that undoes any soft
+radio block, so airplane mode cannot keep the machine offline. Safe to run again.
 
 ## If something does not work
 

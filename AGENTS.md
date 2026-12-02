@@ -25,6 +25,12 @@ history do not show on their own.
   the journal persistent and gives the runner service a restart policy. Run it
   on any new machine that will host the bot. The journal was previously
   memory-only, so after a reboot there was no record of why.
+  It also installs a udev rule that undoes any soft radio block: the laptop was
+  reported falling into airplane mode with the lid closed and staying offline
+  until rebooted by hand, and the cause was never established because that
+  boot's journal was memory-only and is gone. A server should not stay in
+  airplane mode whatever triggered it. If it recurs, the persistent journal now
+  holds the lid, rfkill and NetworkManager events; read them before guessing.
 - **Audio language.** `PREFERRED_AUDIO_LANG` (default `ru`) drives YouTube audio
   track choice in `services/youtube/youtube_downloader.py` via
   `pick_audio_format()`. Do not reintroduce a size-only `max()` there — that was
