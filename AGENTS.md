@@ -11,10 +11,12 @@ Read the deployment details in [deploy/README.md](deploy/README.md) and [deploy/
 Read this before planning: it records decisions and facts that the code and git
 history do not show on their own.
 
-- **Production moved to `homeserver` on 2026-12-02** (Tailscale name; user
-  `darling`). The old `droid` box is retired and its runner `debian` is stale;
-  `/home/droid/...` paths in older notes and CHANGELOG entries are historical.
-  There is no HTTP service any more.
+- **Production moved to `homeserver` on 2026-12-02** (Tailscale name; CentOS Stream 9,
+  SELinux enforcing, x86_64). The bot runs as user `bots` from `/home/bots/TT`, a
+  directory only `bots` and root can read; `darling`, the SSH login, has no
+  passwordless sudo. The old `droid` box is retired and its runner `debian` is
+  stale; `/home/droid/...` paths in older notes and CHANGELOG entries are
+  historical. There is no HTTP service any more.
 - **Audio language.** `PREFERRED_AUDIO_LANG` (default `ru`) drives YouTube audio
   track choice in `services/youtube/youtube_downloader.py` via
   `pick_audio_format()`. Do not reintroduce a size-only `max()` there — that was
@@ -92,7 +94,7 @@ the list, so a correct server-side menu can still look stale for a while.
   the production server, registered with the custom label `homeserver` (setup in
   `deploy/RUNNER_SETUP.md`). The workflow resolves the checkout as
   `$HOME/tiktokloaderhub_bot`, overridable with the `DEPLOY_DIR` repository
-  variable, and does not match on CPU architecture. A runner that does not exist
+  variable (set to `/home/bots/TT`), and does not match on CPU architecture. A runner that does not exist
   leaves the deploy job queued with no error, which is how it looked when the
   previous box went away.
 - Because the box *is* production, editing files here and restarting the unit

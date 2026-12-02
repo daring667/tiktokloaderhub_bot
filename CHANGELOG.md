@@ -3,6 +3,25 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [1.12.5] — 2026-12-02
+
+### Added
+- **`deploy/install_runner.sh`**, which installs the deploy runner in one
+  command. Written after looking at the real server rather than assuming: the
+  bot runs as user `bots` from `/home/bots/TT`, a directory only that user can
+  read, on CentOS Stream 9 with SELinux enforcing and no passwordless sudo for
+  the SSH login. So the runner has to run as `bots`, the checkout location is
+  the `DEPLOY_DIR` variable rather than a home-directory default, and the whole
+  thing needs one `sudo` invocation by a person. The script reads the checkout
+  and reports what it found before changing anything.
+
+### Changed
+- **The sudo rule is exact commands, no wildcards.** The first draft allowed
+  `journalctl -u tiktokbot.service *`. A wildcard there lets the argument list
+  omit `--no-pager`, which starts a pager as root, and a pager is a shell
+  escape. The rule now matches only the restart and the journal command the
+  workflow actually runs.
+
 ## [1.12.4] — 2026-12-02
 
 ### Changed
