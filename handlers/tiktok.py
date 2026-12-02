@@ -5,6 +5,7 @@ from services.downloader import is_tiktok_url
 from services.utils.video_meta import probe_video_metadata
 from handlers.base import (
     ignores_links_in_groups,
+    thread_target,
     BaseHandler,
     DownloadInProgress,
     RateLimited,
@@ -65,12 +66,14 @@ class TikTokHandler(BaseHandler):
                 await message.reply(rate_limit_message(e))
 
 
-async def _send_slideshow(client, chat_id, image_paths):
+async def _send_slideshow(client, message, image_paths):
     """TikTok photo posts can have more images than Telegram allows in one
     media group (10), so send them in chunks."""
     for i in range(0, len(image_paths), MEDIA_GROUP_LIMIT):
         chunk = image_paths[i:i + MEDIA_GROUP_LIMIT]
-        await client.send_media_group(chat_id, [InputMediaPhoto(p) for p in chunk])
+        await client.send_media_group(
+            message.chat.id, [InputMediaPhoto(p) for p in chunk],
+            **thread_target(message))
 
 
 async def _download_and_send(client, message, url, db) -> bool:
@@ -95,7 +98,7 @@ async def _download_and_send(client, message, url, db) -> bool:
         if is_slideshow:
             slideshow_dir = os.path.join(DOWNLOADS_DIR, f"slideshow_{uuid.uuid4()}")
             image_paths = await downloader.download_slideshow(slideshow_dir)
-            await _send_slideshow(client, message.chat.id, image_paths)
+            await _send_slideshow(client, message, image_paths)
             skipped = getattr(downloader, "skipped_images", 0)
             if skipped:
                 await message.reply(
@@ -105,6 +108,7 @@ async def _download_and_send(client, message, url, db) -> bool:
             await client.send_video(
                 message.chat.id, video=result_path,
                 **probe_video_metadata(result_path),
+                **thread_target(message),
             )
 
         success = True

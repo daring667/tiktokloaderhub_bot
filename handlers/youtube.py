@@ -10,6 +10,7 @@ from services import user_settings as us
 from services.utils.video_meta import probe_video_metadata
 from handlers.base import (
     ignores_links_in_groups,
+    thread_target,
     DownloadInProgress,
     RateLimited,
     rate_limit_message,
@@ -179,7 +180,8 @@ async def process_and_send_video(
     # Отправляем соответствующим методом
     try:
         if is_audio:
-            await client.send_audio(message.chat.id, result_path)
+            await client.send_audio(
+                message.chat.id, result_path, **thread_target(message))
         else:
             # Without these Telegram records the video as 0x0 and clients
             # guess the aspect, which squashes a vertical video into a
@@ -187,6 +189,7 @@ async def process_and_send_video(
             await client.send_video(
                 message.chat.id, result_path, supports_streaming=True,
                 **probe_video_metadata(result_path),
+                **thread_target(message),
             )
     except Exception as e:
         logging.error(f"Error sending file: {e}")

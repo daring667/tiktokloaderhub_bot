@@ -23,9 +23,16 @@ class FakeApp:
         return decorator
 
 
-def make_message(text, user_id=111, username="user", first_name="Test", chat_id=111):
-    """A MagicMock standing in for pyrogram.types.Message."""
+def make_message(text, user_id=111, username="user", first_name="Test", chat_id=111,
+                 message_id=1001):
+    """A MagicMock standing in for pyrogram.types.Message.
+
+    `id` is a real integer rather than a MagicMock: handlers pass it to
+    Telegram as reply_to_message_id, and a test asserting on it needs a value
+    it can compare.
+    """
     message = MagicMock()
+    message.id = message_id
     message.text = text
     message.from_user = MagicMock(id=user_id, username=username, first_name=first_name)
     message.chat = MagicMock(id=chat_id)

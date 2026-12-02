@@ -13,6 +13,24 @@ from services.utils.env import resolve_admin_id
 from services.user_settings import reacts_in_groups
 
 
+def thread_target(message) -> dict:
+    """Send keywords that keep a result in the topic its link arrived in.
+
+    Telegram forum groups file a message by `message_thread_id`, and a send
+    without one lands in General — which is what sent every video to the main
+    topic no matter where it was asked for.
+
+    Pyrogram 2.0.106 predates forum topics: neither the send methods nor
+    `Message` carry a `message_thread_id` at all, so it cannot simply be
+    passed through. Replying to the message that asked for the download does
+    the same job, because Telegram files a reply into the topic of the
+    message it answers. Outside a forum this is an ordinary reply, which is
+    what the status messages already do.
+    """
+    message_id = getattr(message, "id", None)
+    return {"reply_to_message_id": message_id} if message_id else {}
+
+
 def ignores_links_in_groups(db, message) -> bool:
     """True when this user asked the bot to leave their group links alone.
 

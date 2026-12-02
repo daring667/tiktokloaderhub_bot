@@ -62,6 +62,16 @@ keeps group handling free of a per-message admin-rights lookup. The cost is
 accepted — to the rest of a group the bot simply looks silent for one person,
 and the person who set it can see it in their own settings.
 
+### Forum topics
+
+Pyrogram 2.0.106 has **no forum-topic support**: no send method takes
+`message_thread_id` and `Message` does not expose one. Do not plan around that
+argument. Anything sent with `client.send_*` must carry
+`**thread_target(message)` from `handlers/base.py`, which threads the result by
+replying to the message that asked for it; a bare `send_*` lands in the main
+topic. `message.reply(...)` already threads on its own, which is why status
+messages were unaffected when the media was not.
+
 ### Telegram command menus
 
 Telegram stores a command list per **scope and per language**, and a private

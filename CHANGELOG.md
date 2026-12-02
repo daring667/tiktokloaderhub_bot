@@ -3,6 +3,29 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [1.12.3] — 2026-12-02
+
+### Fixed
+- **Results no longer land in the main topic of a forum group.** Reported from
+  a group with topics: a link posted in «Видосики» came back in General.
+  Telegram files a message by `message_thread_id`, and a send without one goes
+  to the main topic — which is every `client.send_video` / `send_audio` /
+  `send_media_group` call in the bot, since they address a chat and nothing
+  finer.
+
+  It could not be fixed by passing that id: **Pyrogram 2.0.106 predates forum
+  topics entirely.** None of the send methods accept `message_thread_id` and
+  `Message` does not carry one, so there is nothing to pass or read. Replying
+  to the message that asked for the download does the same job, because
+  Telegram files a reply into the topic of the message it answers — and
+  `reply_to_message_id` *is* supported. Outside a forum it is an ordinary
+  reply, which is what the status messages already did; that is why only the
+  media went astray while the progress messages stayed put.
+
+  Applied to all four platforms, including every chunk of a long TikTok
+  slideshow — the second album would otherwise have drifted into the main
+  topic on its own.
+
 ## [1.12.2] — 2026-10-21
 
 ### Fixed

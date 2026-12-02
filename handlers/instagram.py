@@ -5,6 +5,7 @@ from services.utils.sanitize import sanitize_filename
 from services.utils.video_meta import probe_video_metadata
 from handlers.base import (
     ignores_links_in_groups,
+    thread_target,
     DownloadInProgress,
     RateLimited,
     rate_limit_message,
@@ -96,6 +97,7 @@ async def _download_and_send(client, message, db, url) -> bool:
             await client.send_video(
                 message.chat.id, result_path,
                 **probe_video_metadata(result_path),
+                **thread_target(message),
             )
         except Exception as e:
             logging.error(f"[Instagram] send_video failed: {e}")
